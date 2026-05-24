@@ -158,6 +158,15 @@ def interruptible_api_call(agent, api_kwargs: dict):
                 )
             elif agent.api_mode == "anthropic_messages":
                 result["response"] = agent._anthropic_messages_create(api_kwargs)
+            elif agent.api_mode == "claude_agent_sdk":
+                # Claude Agent SDK provider — shells out to the local
+                # `claude` CLI via the SDK and returns a CapturedTurn that
+                # the transport's normalize_response converts to a
+                # NormalizedResponse.  No OpenAI client, no /v1/messages
+                # call from this process.  See
+                # plugins/model-providers/claude-agent-sdk/README.md.
+                from agent.claude_agent_sdk_adapter import invoke_sdk_sync
+                result["response"] = invoke_sdk_sync(api_kwargs)
             elif agent.api_mode == "bedrock_converse":
                 # Bedrock uses boto3 directly — no OpenAI client needed.
                 # normalize_converse_response produces an OpenAI-compatible
@@ -280,6 +289,22 @@ def interruptible_api_call(agent, api_kwargs: dict):
 def build_api_kwargs(agent, api_messages: list) -> dict:
     """Build the keyword arguments dict for the active API mode."""
     tools_for_api = agent.tools
+
+    # Claude Agent SDK: delegate kwarg-shape entirely to the transport.
+    # The transport produces the {user_prompt, system_prompt, mcp_tools,
+    # allowed_tool_names, model, extra_env} dict that invoke_sdk_sync
+    # expects. Without this branch, the function falls through to the
+    # chat_completions default below and builds OpenAI-shaped kwargs
+    # that invoke_sdk_sync cannot consume — a critical-path failure
+    # downstream of the COMMIT 1 dispatcher (which would receive the
+    # wrong shape and pass an empty user_prompt to the SDK).
+    if agent.api_mode == "claude_agent_sdk":
+        _transport = agent._get_transport()
+        return _transport.build_kwargs(
+            model=agent.model,
+            messages=api_messages,
+            tools=tools_for_api,
+        )
 
     if agent.api_mode == "anthropic_messages":
         _transport = agent._get_transport()
@@ -1236,6 +1261,21 @@ def interruptible_streaming_api_call(agent, api_kwargs: dict, *, on_first_delta=
             return agent._interruptible_api_call(api_kwargs)
         finally:
             agent._codex_on_first_delta = None
+
+    if agent.api_mode == "claude_agent_sdk":
+        # Deliberate v1 simplification: the Claude Agent SDK CAN stream
+        # partial text via include_partial_messages → StreamEvent
+        # (verified in claude_agent_sdk/_internal/transport/subprocess_cli.py
+        # and claude_agent_sdk/types.py), but wiring per-token deltas to
+        # on_first_delta / agent._fire_stream_delta would require a parallel
+        # streaming variant of consume_stream that consumes raw Anthropic
+        # API stream events. For v1 we delegate to the non-streaming path
+        # so a single code path (CapturedTurn → NormalizedResponse) covers
+        # all turns. Tradeoff documented in the plugin README — thinking
+        # spinner stays up until the SDK call returns, no token-by-token UX.
+        # Replace with a true streaming variant if/when first-delta UX is
+        # required for this provider.
+        return agent._interruptible_api_call(api_kwargs)
 
     # Bedrock Converse uses boto3's converse_stream() with real-time delta
     # callbacks — same UX as Anthropic and chat_completions streaming.

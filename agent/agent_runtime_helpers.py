@@ -895,6 +895,14 @@ def restore_primary_runtime(agent) -> bool:
             )
             agent._is_anthropic_oauth = rt["is_anthropic_oauth"]
             agent.client = None
+        elif agent.api_mode == "claude_agent_sdk":
+            # SDK owns its own transport (subprocess to the `claude` CLI);
+            # we never construct an HTTP client. Leaving agent.client = None
+            # mirrors the anthropic_messages arm above and prevents the
+            # default OpenAI client below from being built against the
+            # opaque sdk:// base_url (which would APIConnectionError if
+            # ever consumed).
+            agent.client = None
         else:
             agent.client = agent._create_openai_client(
                 dict(rt["client_kwargs"]),
@@ -1394,6 +1402,13 @@ def switch_model(agent, new_model, new_provider, api_key='', base_url='', api_mo
         agent._is_anthropic_oauth = _is_oauth_token(effective_key) if (_is_native_anthropic and isinstance(effective_key, str)) else False
         agent.client = None
         agent._client_kwargs = {}
+    elif api_mode == "claude_agent_sdk":
+        # /model switch onto claude-subscription: SDK owns its own
+        # transport; clear any prior HTTP client. See the matching arm in
+        # the session-restore path above for the full rationale.
+        agent.api_key = api_key or agent.api_key
+        agent._client_kwargs = {}
+        agent.client = None
     else:
         effective_key = api_key or agent.api_key
         effective_base = base_url or agent.base_url

@@ -70,6 +70,10 @@ dependencies = [
 # Native Anthropic provider — only needed when provider=anthropic (not via
 # OpenRouter or other aggregators).
 anthropic = ["anthropic==0.86.0"]
+# Claude via the Claude Agent SDK (subscription auth through the local
+# `claude` CLI). Only needed when provider=claude-subscription. Does NOT
+# pull in the Anthropic API SDK — the Agent SDK shells out to the CLI.
+claude-subscription = ["claude-agent-sdk==0.2.87"]
 # Web search backends — each only loaded when the user picks it as their
 # search provider (configured via `hermes tools` or config.yaml).
 exa = ["exa-py==2.10.2"]

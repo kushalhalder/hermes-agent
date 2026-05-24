@@ -237,6 +237,20 @@ PROVIDER_REGISTRY: Dict[str, ProviderConfig] = {
         inference_base_url=DEFAULT_COPILOT_ACP_BASE_URL,
         base_url_env_var="COPILOT_ACP_BASE_URL",
     ),
+    # Claude Agent SDK provider — subscription auth is owned by the local
+    # `claude` CLI, so this entry carries no API key plumbing or base-URL
+    # override. The CLI's auth flow treats `external_process` as "the
+    # provider authenticates itself"; resolve_provider() just needs this
+    # entry to exist so the canonical name passes the registry check.
+    # Aliases (claude-sdk, claude-agent-sdk, claude_subscription) are
+    # auto-loaded from the plugin's ProviderProfile.aliases below
+    # (see lines 1442-1448) — no manual alias entry needed.
+    "claude-subscription": ProviderConfig(
+        id="claude-subscription",
+        name="Claude (subscription via Claude Agent SDK)",
+        auth_type="external_process",
+        inference_base_url="sdk://claude-agent-sdk",
+    ),
     "gemini": ProviderConfig(
         id="gemini",
         name="Google AI Studio",

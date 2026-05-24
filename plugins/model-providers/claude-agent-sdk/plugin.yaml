@@ -1,0 +1,5 @@
+name: claude-agent-sdk-provider
+kind: model-provider
+version: 0.1.0
+description: Claude via the Claude Agent SDK (Claude Code subscription auth)
+author: Nous Research

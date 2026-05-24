@@ -248,6 +248,12 @@ _VALID_API_MODES = {
     # `model.openai_runtime == "codex_app_server"` AND provider in
     # {"openai", "openai-codex"}. Default is unchanged.
     "codex_app_server",
+    # Claude via the Claude Agent SDK (subscription auth through the local
+    # `claude` CLI). Dispatched by chat_completion_helpers._call's
+    # api_mode == "claude_agent_sdk" branch. Without this entry,
+    # _parse_api_mode silently drops a user-configured
+    # `api_mode: claude_agent_sdk` in config.yaml.
+    "claude_agent_sdk",
 }
 
 
@@ -1458,6 +1464,23 @@ def resolve_runtime_provider(
             "command": creds.get("command", ""),
             "args": list(creds.get("args") or []),
             "source": creds.get("source", "process"),
+            "requested_provider": requested_provider,
+        }
+
+    if provider == "claude-subscription":
+        # Claude Agent SDK provider — the SDK spawns the local `claude`
+        # CLI itself, so we don't need to resolve command/args here (unlike
+        # copilot-acp, which threads them through). Auth lives in
+        # ~/.claude/; the CLI / Agent SDK owns the credential flow. The
+        # api_key field is a non-empty placeholder so the downstream
+        # "empty API key → run hermes setup" guard in cli.py does not
+        # fire — there is no API key to set for this provider.
+        return {
+            "provider": "claude-subscription",
+            "api_mode": "claude_agent_sdk",
+            "base_url": "sdk://claude-agent-sdk",
+            "api_key": "claude-subscription",
+            "source": "process",
             "requested_provider": requested_provider,
         }
 

@@ -66,3 +66,9 @@ def _discover_transports() -> None:
         import agent.transports.bedrock  # noqa: F401
     except ImportError:
         pass
+    try:
+        import agent.transports.claude_agent_sdk  # noqa: F401
+    except ImportError:
+        # claude-agent-sdk package is an optional dependency — loaded lazily
+        # via the [claude-subscription] extra. Missing import is benign.
+        pass

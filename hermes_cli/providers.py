@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 class HermesOverlay:
     """Hermes-specific provider metadata layered on top of models.dev."""
 
-    transport: str = "openai_chat"        # openai_chat | anthropic_messages | codex_responses
+    transport: str = "openai_chat"        # openai_chat | anthropic_messages | codex_responses | bedrock_converse | claude_agent_sdk
     is_aggregator: bool = False
     auth_type: str = "api_key"            # api_key | oauth_device_code | oauth_external | external_process
     extra_env_vars: Tuple[str, ...] = ()  # env vars models.dev doesn't list
@@ -89,6 +89,20 @@ HERMES_OVERLAYS: Dict[str, HermesOverlay] = {
         auth_type="external_process",
         base_url_override="acp://copilot",
         base_url_env_var="COPILOT_ACP_BASE_URL",
+    ),
+    # Claude via the Claude Agent SDK (subscription auth through the
+    # local `claude` CLI). Note: copilot-acp above declares
+    # transport="codex_responses" while its runtime ProviderProfile
+    # uses api_mode="chat_completions" — a pre-existing divergence
+    # between the CLI registry and the ProviderProfile registry that
+    # we deliberately do NOT mimic here. Our transport string is the
+    # honest "claude_agent_sdk", matching the ProviderProfile's
+    # api_mode, so determine_api_mode() returns the same value that
+    # the agent dispatcher branches on.
+    "claude-subscription": HermesOverlay(
+        transport="claude_agent_sdk",
+        auth_type="external_process",
+        base_url_override="sdk://claude-agent-sdk",
     ),
     "github-copilot": HermesOverlay(
         transport="openai_chat",
@@ -280,6 +294,11 @@ ALIASES: Dict[str, str] = {
     "claude": "anthropic",
     "claude-code": "anthropic",
 
+    # claude-subscription (Claude Agent SDK via local `claude` CLI)
+    "claude-sdk": "claude-subscription",
+    "claude-agent-sdk": "claude-subscription",
+    "claude_subscription": "claude-subscription",
+
     # github-copilot (models.dev ID)
     "copilot": "github-copilot",
     "github": "github-copilot",
@@ -373,6 +392,7 @@ _LABEL_OVERRIDES: Dict[str, str] = {
     "nous": "Nous Portal",
     "openai-codex": "OpenAI Codex",
     "copilot-acp": "GitHub Copilot ACP",
+    "claude-subscription": "Claude (subscription via Claude Agent SDK)",
     "stepfun": "StepFun Step Plan",
     "xiaomi": "Xiaomi MiMo",
     "gmi": "GMI Cloud",
@@ -391,6 +411,7 @@ TRANSPORT_TO_API_MODE: Dict[str, str] = {
     "anthropic_messages": "anthropic_messages",
     "codex_responses": "codex_responses",
     "bedrock_converse": "bedrock_converse",
+    "claude_agent_sdk": "claude_agent_sdk",
 }
 
 
